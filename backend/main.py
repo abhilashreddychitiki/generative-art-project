@@ -1,15 +1,30 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 import torch
 from diffusers import StableDiffusionPipeline
 import io
+import traceback
 
 # 1. Pydantic model for the request body to ensure the prompt is a string
 class GenerateRequest(BaseModel):
     prompt: str
 
 app = FastAPI(title="Generative Art API")
+
+# Add CORS middleware to allow requests from the frontend development server
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173", # Default for Vite React app
+        "http://localhost:3000", # Default for Create React App
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 # 2. Load the Stable Diffusion model at startup
 # This is resource-intensive and should only happen once.
@@ -18,10 +33,11 @@ try:
     # Check for CUDA availability for GPU acceleration
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    # Using a smaller, faster base model suitable for local deployment.
-    # For higher quality, you could use models like "runwayml/stable-diffusion-v1-5"
-    # or other custom models, but they require more VRAM.
-    model_id = "stabilityai/stable-diffusion-2-1-base"
+    # Using a "tiny" model to ensure it can run on systems with limited VRAM/RAM.
+    # If this works, you can experiment with larger models like:
+    # "stabilityai/stable-diffusion-2-1-base" or "runwayml/stable-diffusion-v1-5"
+    model_id = "segmind/tiny-sd"
+
     pipe = StableDiffusionPipeline.from_pretrained(
         model_id,
         torch_dtype=torch.float16 if device == "cuda" else torch.float32
@@ -29,7 +45,8 @@ try:
     pipe = pipe.to(device)
     print(f"Stable Diffusion pipeline loaded successfully on device: {device}")
 except Exception as e:
-    print(f"Error loading Stable Diffusion model: {e}")
+    print(f"Error loading Stable Diffusion model:")
+    traceback.print_exc()
     # In a real application, you might have a fallback or a dedicated health check.
 
 @app.get("/")

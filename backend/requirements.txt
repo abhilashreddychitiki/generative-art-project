@@ -5,4 +5,3 @@ torch
 diffusers[torch]
 transformers
 accelerate
-diffusers
